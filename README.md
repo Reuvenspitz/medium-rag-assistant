@@ -1,36 +1,156 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Medium RAG Assistant
 
-## Getting Started
+A deployed Retrieval-Augmented Generation assistant over a Medium articles dataset.
 
-First, run the development server:
+The application retrieves relevant article chunks from Pinecone, builds an augmented prompt using the retrieved context, and answers questions strictly based on the provided Medium dataset context.
+
+## Live API
+
+### POST `/api/prompt`
+
+Request:
+
+```json
+{
+  "question": "Your natural language question here"
+}
+```
+
+Response:
+
+```json
+{
+  "response": "Final natural language answer from the model.",
+  "context": [
+    {
+      "article_id": "1234",
+      "title": "Sample article title",
+      "chunk": "article chunk retrieved",
+      "score": 0.1234
+    }
+  ],
+  "Augmented_prompt": {
+    "System": "the system prompt used to query the chat model",
+    "User": "the user prompt used to query the chat model"
+  }
+}
+```
+
+### GET `/api/stats`
+
+Returns the RAG configuration:
+
+```json
+{
+  "chunk_size": 384,
+  "overlap_ratio": 0.25,
+  "top_k": 16
+}
+```
+
+## RAG Pipeline
+
+1. The user submits a natural language question.
+2. The question is embedded using the embedding model.
+3. Relevant Medium article chunks are retrieved from Pinecone.
+4. The retrieved chunks and metadata are inserted into an augmented prompt.
+5. The chat model answers using only the retrieved Medium context.
+6. The API returns the answer, retrieved context, and augmented prompt.
+
+## Dataset
+
+The dataset contains approximately 7,600 English Medium articles with metadata such as:
+
+- title
+- text
+- url
+- authors
+- timestamp
+- tags
+
+The CSV file is not committed to the repository.
+
+## Vector Database
+
+The project uses Pinecone as the vector database.
+
+Current namespace:
+
+```txt
+medium-v2-025
+```
+
+The indexed vectors use article metadata plus article passages to improve retrieval quality.
+
+## Hyperparameters
+
+| Parameter | Value |
+|---|---:|
+| chunk_size | 384 |
+| overlap_ratio | 0.25 |
+| top_k | 16 |
+
+Internally, the system may retrieve a larger candidate pool and rerank or aggregate results before returning the final top context chunks.
+
+## Models
+
+The project uses the llmod.ai API endpoint with the accessible course-provided model aliases:
+
+- `NBUECSE-text-embedding-3-small`
+- `NBUECSE-gpt-5-mini`
+
+## Environment Variables
+
+Create `.env.local` locally or configure these in Vercel:
+
+```env
+PINECONE_API_KEY=your_pinecone_key
+PINECONE_INDEX_NAME=medium-rag-assistant
+PINECONE_NAMESPACE=medium-v2-025
+ZYRANGG_API_KEY=your_llmod_key
+ZYRANGG_BASE_URL=https://api.llmod.ai
+```
+
+## Local Development
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Run the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Build for production:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## API Examples
 
-## Learn More
+Example prompt request:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+curl -X POST http://localhost:3000/api/prompt \
+  -H "Content-Type: application/json" \
+  -d '{"question":"Find an article about marketing for introverts. Give the title, author, and main advice."}'
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Example stats request:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+curl http://localhost:3000/api/stats
+```
 
-## Deploy on Vercel
+## Notes
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The assistant is instructed not to use external knowledge. If the answer cannot be determined from the retrieved Medium articles context, it should answer:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```txt
+I don’t know based on the provided Medium articles data.
+```
