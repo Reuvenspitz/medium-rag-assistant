@@ -154,3 +154,39 @@ The assistant is instructed not to use external knowledge. If the answer cannot 
 ```txt
 I don’t know based on the provided Medium articles data.
 ```
+
+## Chunking and Retrieval Experiments
+
+I experimented with several chunking configurations before selecting the final setup.
+
+### Compared configurations
+
+| Version | chunk_size | overlap_ratio | Notes |
+|---|---:|---:|---|
+| Initial version | 512 | 0.20 | Produced fewer chunks and worked well for broad semantic queries, but sometimes missed specific rare phrases inside longer passages. |
+| Final version | 384 | 0.25 | Produced more focused chunks with slightly higher overlap. This improved retrieval for precise factual questions and rare phrase queries. |
+
+### Final choice
+
+The final system uses:
+
+| Parameter | Value |
+|---|---:|
+| chunk_size | 384 |
+| overlap_ratio | 0.25 |
+| top_k | 16 |
+
+I selected this configuration because it gave better retrieval for the required question types:
+
+- precise fact retrieval,
+- listing multiple relevant articles,
+- summarizing a central idea from a retrieved article,
+- recommending an article with evidence from the retrieved context.
+
+The smaller chunk size made individual retrieved passages more focused, while the 25% overlap reduced the risk of splitting important context across chunk boundaries.
+
+### Additional retrieval improvements
+
+The indexed text includes article metadata together with each passage, including title, authors, tags, timestamp, and chunk text. This helped retrieval when the user question refers to article-level concepts such as topic, author, or tags.
+
+The API also performs multi-query retrieval and reranking/aggregation over a larger internal candidate pool before returning the final top context chunks. This improved robustness for difficult queries, such as questions that combine a rare phrase with a broader semantic concept.
